@@ -37,10 +37,10 @@ Requires Visual Studio 2022+ (or Visual Studio Build Tools) with the **Desktop d
 # Build both ARM64 and x64 binaries
 .\build.ps1 -Arch all
 
-# Build, install to %LOCALAPPDATA%\Programs\Caffeine Bar, and launch
+# Build, install to %LOCALAPPDATA%\Programs\Caffeine Bar (with Start Menu shortcut), and launch
 .\build.ps1 -Install
 
-# Build both architectures and package Caffeine-Bar-Setup.exe (requires Inno Setup 6)
+# Build both architectures and package independent installers (requires Inno Setup 6)
 .\build.ps1 -Arch all -Installer -Version 2.0.0
 ```
 
@@ -48,7 +48,7 @@ Outputs are written to `build\out\win-arm64\CaffeineBar.exe` and `build\out\win-
 
 ## Uninstall & Lid-Close Tasks
 
-If you installed via `Caffeine-Bar-Setup.exe`, uninstall from **Settings > Apps**. For a portable build, exit from the tray menu and delete `CaffeineBar.exe` (settings live under `HKCU\Software\CaffeineBar`).
+If you installed via `Caffeine-Bar-Setup-arm64.exe` or `Caffeine-Bar-Setup-x64.exe`, uninstall from **Settings > Apps**. For a portable build, exit from the tray menu and delete `CaffeineBar.exe` (settings live under `HKCU\Software\CaffeineBar`).
 
 If you ever enabled **Prevent Sleep on Lid Close**, remove the two elevated scheduled tasks from an administrator terminal:
 

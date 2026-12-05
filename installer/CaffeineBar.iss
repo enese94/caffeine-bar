@@ -1,9 +1,8 @@
 ; Inno Setup script for Caffeine Bar (Native Win32).
 ;
-; Produces a single Caffeine-Bar-Setup.exe that carries both x64 and arm64
-; native Win32 binaries and installs whichever matches the machine.
-;
-; Build: iscc /DAppVersion=2.0.0 CaffeineBar.iss
+; Produces independent interactive installers for x64 and arm64:
+;   iscc /DAppVersion=2.0.0 /DTargetArch=x64 CaffeineBar.iss
+;   iscc /DAppVersion=2.0.0 /DTargetArch=arm64 CaffeineBar.iss
 
 #define AppName "Caffeine Bar"
 #define AppExe "CaffeineBar.exe"
@@ -12,6 +11,10 @@
 
 #ifndef AppVersion
   #define AppVersion "2.0.0"
+#endif
+
+#ifndef TargetArch
+  #define TargetArch "x64"
 #endif
 
 [Setup]
@@ -24,15 +27,20 @@ AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 
-DefaultDirName={autopf}\{#AppName}
-DefaultGroupName={#AppName}
-DisableProgramGroupPage=yes
-DisableDirPage=auto
+; Interactive wizard pages: Welcome, Terms/License, Install Mode (Me vs All Users),
+; Destination Folder, Start Menu Folder, and Tasks.
+DisableWelcomePage=no
+LicenseFile=..\LICENSE
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+DisableDirPage=no
+DisableProgramGroupPage=no
+
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
 
 OutputDir=dist
-OutputBaseFilename=Caffeine-Bar-Setup
+OutputBaseFilename=Caffeine-Bar-Setup-{#TargetArch}
 SetupIconFile=..\resources\AppIcon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -40,7 +48,14 @@ UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible or arm64
+
+#if TargetArch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 
 CloseApplications=yes
 RestartApplications=no
@@ -50,15 +65,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "startup"; Description: "Start {#AppName} when I sign in"; GroupDescription: "Additional options:"
+Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional options:"; Flags: unchecked
 
 [Files]
-Source: "payload\win-x64\*"; DestDir: "{app}"; \
-  Flags: recursesubdirs createallsubdirs ignoreversion; Check: not IsArm64
-Source: "payload\win-arm64\*"; DestDir: "{app}"; \
-  Flags: recursesubdirs createallsubdirs ignoreversion; Check: IsArm64
+Source: "payload\win-{#TargetArch}\*"; DestDir: "{app}"; \
+  Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
@@ -66,7 +81,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
   Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Run {#AppName} now"; \
+Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; \
   Flags: nowait postinstall skipifsilent
 
 [Code]

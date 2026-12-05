@@ -70,12 +70,12 @@ std::wstring FormatRemaining(ULONGLONG expire_tick) {
 
 std::wstring BuildStatusText() {
     if (!g_app.is_active) {
-        return L"Caffeine Bar — Inactive";
+        return L"Caffeine Bar \u2014 Inactive";
     }
     if (g_app.settings.duration_minutes <= 0 || g_app.expire_tick == 0) {
-        return L"Caffeine Bar — Active (Indefinite)";
+        return L"Caffeine Bar \u2014 Active (Indefinite)";
     }
-    return L"Caffeine Bar — Active (" + FormatRemaining(g_app.expire_tick) + L")";
+    return L"Caffeine Bar \u2014 Active (" + FormatRemaining(g_app.expire_tick) + L")";
 }
 
 void UpdateTrayIcon(bool readd = false) {

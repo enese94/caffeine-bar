@@ -85,7 +85,7 @@ call "$VcvarsPath" $vcvarsArg >nul
 if errorlevel 1 exit /b 1
 rc.exe /nologo /d APP_VERSION_MAJOR=$major /d APP_VERSION_MINOR=$minor /d APP_VERSION_PATCH=$patch /d APP_VERSION_STR=\"$Version\" /fo "$resFile" "$rcFile"
 if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /O2 /GL /MT /W4 /WX /EHsc /DUNICODE /D_UNICODE /Fo"$objDir\\" $($sources -join ' ') "$resFile" user32.lib gdi32.lib shell32.lib advapi32.lib /Fe"$exeFile" /link /LTCG /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:"$manifestFile"
+cl.exe /nologo /utf-8 /std:c++17 /O2 /GL /MT /W4 /WX /EHsc /DUNICODE /D_UNICODE /Fo"$objDir\\" $($sources -join ' ') "$resFile" user32.lib gdi32.lib shell32.lib advapi32.lib /Fe"$exeFile" /link /LTCG /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:"$manifestFile"
 exit /b %errorlevel%
 "@
 
@@ -123,6 +123,18 @@ if ($Install) {
     $destExe = Join-Path $installDir 'CaffeineBar.exe'
     Copy-Item -Path $builtExe -Destination $destExe -Force
     Write-Host "Installed to $destExe"
+
+    $startMenuDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+    $shortcutPath = Join-Path $startMenuDir 'Caffeine Bar.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $destExe
+    $shortcut.WorkingDirectory = $installDir
+    $shortcut.IconLocation = "$destExe,0"
+    $shortcut.Description = 'Keep Windows awake from the system tray'
+    $shortcut.Save()
+    Write-Host "Created Start Menu shortcut at $shortcutPath"
+
     Start-Process -FilePath $destExe
 }
 
@@ -131,13 +143,13 @@ if ($Installer) {
     if (-not (Test-Path $iscc)) {
         throw "Inno Setup 6 not found at $iscc"
     }
-    foreach ($t in @('x64', 'arm64')) {
+    foreach ($t in $targets) {
         $payloadDir = Join-Path $Root "installer\payload\win-$t"
         New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
         Copy-Item -Path (Join-Path $Root "build\out\win-$t\CaffeineBar.exe") -Destination (Join-Path $payloadDir 'CaffeineBar.exe') -Force
-    }
-    & $iscc "/DAppVersion=$Version" (Join-Path $Root 'installer\CaffeineBar.iss')
-    if ($LASTEXITCODE -ne 0) {
-        throw "ISCC.exe failed with exit code $LASTEXITCODE"
+        & $iscc "/DAppVersion=$Version" "/DTargetArch=$t" (Join-Path $Root 'installer\CaffeineBar.iss')
+        if ($LASTEXITCODE -ne 0) {
+            throw "ISCC.exe failed for $t with exit code $LASTEXITCODE"
+        }
     }
 }

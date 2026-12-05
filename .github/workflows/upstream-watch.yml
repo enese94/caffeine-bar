@@ -1,0 +1,138 @@
+name: Watch Upstream Windows Changes
+
+on:
+  schedule:
+    # Runs daily at 09:17 UTC
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      test_compare_from:
+        description: 'Optional: test compare from an older upstream tag (e.g. v1.3.1) without opening an issue'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_REPO: eli-manning/caffeine-bar
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TEST_FROM: ${{ inputs.test_compare_from }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check latest upstream release for Windows changes
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import tempfile
+
+          upstream = os.environ["UPSTREAM_REPO"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          test_from = os.environ.get("INPUT_TEST_FROM", "").strip()
+          state_file = ".github/upstream-last-tag"
+
+          def run(cmd, check=True):
+              res = subprocess.run(cmd, text=True, capture_output=True)
+              if check and res.returncode != 0:
+                  raise RuntimeError(f"Command failed ({cmd}): {res.stderr}")
+              return res.stdout.strip()
+
+          with open(state_file, "r", encoding="utf-8") as f:
+              prev_tag = f.read().strip()
+
+          dry_run = bool(test_from)
+          if dry_run:
+              prev_tag = test_from
+              print(f"Dry-run mode comparing from {prev_tag}")
+
+          latest = json.loads(run(["gh", "api", f"repos/{upstream}/releases/latest"]))
+          latest_tag = latest.get("tag_name") or ""
+          release_url = latest.get("html_url") or ""
+          release_body = latest.get("body") or ""
+
+          print(f"Previous tracked tag: {prev_tag}")
+          print(f"Latest upstream tag:  {latest_tag}")
+
+          if not latest_tag:
+              raise RuntimeError("Could not resolve latest upstream tag.")
+
+          if prev_tag == latest_tag:
+              print("No new upstream release.")
+              raise SystemExit(0)
+
+          compare = json.loads(run(["gh", "api", f"repos/{upstream}/compare/{prev_tag}...{latest_tag}"]))
+          compare_url = f"https://github.com/{upstream}/compare/{prev_tag}...{latest_tag}"
+
+          win_files = [
+              f["filename"]
+              for f in compare.get("files", [])
+              if f.get("filename", "").startswith("windows/")
+          ]
+          commits = [
+              f"- [`{c['sha'][:7]}`]({c['html_url']}) {c['commit']['message'].splitlines()[0]}"
+              for c in compare.get("commits", [])
+          ]
+
+          if win_files:
+              print("Detected Windows changes:")
+              for wf in win_files:
+                  print(" -", wf)
+
+              title = f"Upstream Windows update: {latest_tag}"
+              existing = json.loads(run([
+                  "gh", "issue", "list",
+                  "--repo", repo,
+                  "--state", "all",
+                  "--search", f'"{title}" in:title',
+                  "--json", "number",
+              ]))
+
+              if dry_run:
+                  print(f"Dry-run: would open issue '{title}' ({len(existing)} existing).")
+                  raise SystemExit(0)
+
+              if not existing:
+                  files_md = "\n".join(f"- `{wf}`" for wf in win_files)
+                  commits_md = "\n".join(commits) if commits else "_(none listed)_"
+                  body = (
+                      f"@enese94 A new upstream release [**{latest_tag}**]({release_url}) "
+                      f"in `{upstream}` includes changes under `windows/`.\n\n"
+                      f"### Changed files in `windows/`\n{files_md}\n\n"
+                      f"### Commits ({prev_tag}...{latest_tag})\n{commits_md}\n\n"
+                      f"### Links\n"
+                      f"- [Upstream Release {latest_tag}]({release_url})\n"
+                      f"- [Full Compare Diff]({compare_url})\n\n"
+                      f"<details>\n<summary>Upstream Release Notes</summary>\n\n"
+                      f"{release_body}\n\n</details>\n"
+                  )
+                  with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+                      tf.write(body)
+                      tf_path = tf.name
+                  try:
+                      run(["gh", "issue", "create", "--repo", repo, "--title", title, "--body-file", tf_path])
+                  finally:
+                      os.remove(tf_path)
+              else:
+                  print(f"Issue for {latest_tag} already exists.")
+          else:
+              print(f"Release {latest_tag} has no changes under windows/. Skipping notification.")
+
+          if not dry_run:
+              with open(state_file, "w", encoding="utf-8", newline="\n") as f:
+                  f.write(latest_tag + "\n")
+              run(["git", "config", "user.name", "github-actions[bot]"])
+              run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+              diff = subprocess.run(["git", "diff", "--quiet", state_file])
+              if diff.returncode != 0:
+                  run(["git", "add", state_file])
+                  run(["git", "commit", "-m", f"chore: update upstream-last-tag to {latest_tag} [skip ci]"])
+                  run(["git", "push"])
+          PY

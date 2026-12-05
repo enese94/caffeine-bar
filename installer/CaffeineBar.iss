@@ -1,28 +1,20 @@
-; Inno Setup script for Caffeine Bar.
+; Inno Setup script for Caffeine Bar (Native Win32).
 ;
 ; Produces a single Caffeine-Bar-Setup.exe that carries both x64 and arm64
-; payloads and installs whichever matches the machine, so there is only ever one
-; download link and no architecture for the user to get wrong.
+; native Win32 binaries and installs whichever matches the machine.
 ;
-; Per-user by design (PrivilegesRequired=lowest): a tray utility has no business
-; asking for admin at install time, and installing under the user's own
-; AppData means no UAC prompt at all.
-;
-; Build:  iscc /DAppVersion=1.3.0 CaffeineBar.iss
-; Expects payload\win-x64\ and payload\win-arm64\ to already be published.
+; Build: iscc /DAppVersion=2.0.0 CaffeineBar.iss
 
 #define AppName "Caffeine Bar"
 #define AppExe "CaffeineBar.exe"
-#define AppPublisher "Eli Manning"
-#define AppUrl "https://github.com/eli-manning/caffeine-bar"
+#define AppPublisher "Caffeine Bar Contributors"
+#define AppUrl "https://github.com/enese94/caffeine-bar"
 
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #define AppVersion "2.0.0"
 #endif
 
 [Setup]
-; Never change AppId: it is how Windows recognises an existing install and
-; upgrades it in place rather than stacking a second copy beside it.
 AppId={{7B2A9C4E-5D31-4F8A-9E6B-3C1D8A0F42B7}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -32,8 +24,6 @@ AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 
-; With PrivilegesRequired=lowest, {autopf} resolves to
-; %LOCALAPPDATA%\Programs, matching what build.ps1 -Install uses.
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -43,7 +33,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 
 OutputDir=dist
 OutputBaseFilename=Caffeine-Bar-Setup
-SetupIconFile=..\Resources\AppIcon.ico
+SetupIconFile=..\resources\AppIcon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 
@@ -52,8 +42,6 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible or arm64
 
-; The app is a tray icon with no window, so a running copy would otherwise
-; lock its own executable and fail the upgrade. Restart Manager closes it.
 CloseApplications=yes
 RestartApplications=no
 
@@ -64,9 +52,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "startup"; Description: "Start {#AppName} when I sign in"; GroupDescription: "Additional options:"
 
 [Files]
-; Exactly one of these two runs. Arm64 Windows can emulate x64, but shipping
-; the native build avoids the emulation penalty on a process that redraws the
-; tray icon every frame while animating.
 Source: "payload\win-x64\*"; DestDir: "{app}"; \
   Flags: recursesubdirs createallsubdirs ignoreversion; Check: not IsArm64
 Source: "payload\win-arm64\*"; DestDir: "{app}"; \
@@ -76,9 +61,6 @@ Source: "payload\win-arm64\*"; DestDir: "{app}"; \
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Registry]
-; Written in the same format LaunchAtLogin.cs reads and writes, so the app's own
-; "Launch at Login" toggle stays in sync with whatever was chosen here rather
-; than showing the opposite state.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
   ValueType: string; ValueName: "CaffeineBar"; ValueData: """{app}\{#AppExe}"""; \
   Tasks: startup; Flags: uninsdeletevalue
@@ -88,10 +70,6 @@ Filename: "{app}\{#AppExe}"; Description: "Run {#AppName} now"; \
   Flags: nowait postinstall skipifsilent
 
 [Code]
-// The lid-close feature registers two elevated scheduled tasks. They were
-// created with admin rights, so a per-user uninstaller cannot remove them;
-// point the user at the one command that does rather than leaving them behind
-// silently. Only mentioned when the tasks actually exist.
 function TasksExist(): Boolean;
 var
   ResultCode: Integer;

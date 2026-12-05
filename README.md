@@ -1,68 +1,66 @@
-# Caffeine Bar ⚡
+# Caffeine Bar for Windows (Native Win32)
 
-A tiny, free, open source menu bar app that keeps your display awake, styled like a drink bar living in your menu bar.
+An ultra-lightweight, zero-dependency **native Win32 C++** system tray utility for Windows 10/11 (**ARM64** and **x64**) that keeps your PC and display awake.
 
-**On Windows?** There's a full port with the same features in [`windows/`](windows/README.md).
-
-Click the icon to toggle it:
-
-- **Filled icon**: active. Keeps your screen awake using the native macOS `caffeinate -d` command.
-- **Empty icon**: inactive. Your normal system sleep settings apply.
-
-No account, no telemetry, no background noise.
-
----
+Forked from [eli-manning/caffeine-bar](https://github.com/eli-manning/caffeine-bar) (originally by Ryan Stoffel), stripped down to a pure Win32 Windows-only application with no .NET runtime, no polling timers, no third-party store/map links, and a native Win32 context menu.
 
 ## Features
 
-- **Two icon styles, switchable anytime**
-  - **Energy Drink**: a can that fills with color and sprouts wings when activated, folding back in after a few seconds.
-  - **Coffee**: a cup that fills with color and puffs steam wisps when activated.
-- **A fully custom menu, not the native macOS one**: a hand-built, borderless dark panel with colored icon chips and hover-highlighted rows.
-  - **Hover** the icon to open the full menu: status header, drink pickers, icon style switch, login toggle, and quit.
-  - **Right-click** for a compact menu with Launch at Login, Prevent Sleep on Lid Close, Tutorial, and Quit.
-- **"Get an Energy Drink"**: pick a brand (Red Bull, Monster Energy, Celsius, Bang Energy, Rockstar Energy), then jump to nearby stores on Apple or Google Maps, or search DoorDash, Instacart, and Uber Eats.
-- **"Get a Coffee"**: same destination picker, aimed at nearby coffee shops instead.
-- **Built-in tutorial**: a short walkthrough on first launch, reopenable anytime from the right-click menu.
-- **Launch at login**: toggle auto-start from the menu.
-- **Light and dark mode**: adapts to your macOS system theme (the menu panel itself stays dark either way).
+- **Ultra-lightweight native Win32 C++:** Single ~230–250 KB executable with static CRT (no .NET or VC++ Redistributable required), ~1.8 MB private RAM, and 0% idle CPU.
+- **Native ARM64 & x64 builds:** Runs natively on Snapdragon / Windows on ARM PCs as well as Intel/AMD x64.
+- **One-click tray toggle:** Left-click the coffee cup icon in the system tray to toggle Keep Awake (`SetThreadExecutionState`).
+- **Quick duration timers:** Right-click to choose **Indefinite**, **30 Minutes**, **1 Hour**, or **2 Hours** (auto-deactivates via a kernel `SetTimer` when done).
+- **Prevent Sleep on Lid Close (opt-in):** Uses `powercfg.exe` and two fixed, hardened Scheduled Tasks (`Caffeine Bar\Disable Lid Sleep` and `Caffeine Bar\Restore Lid Sleep`) so you only see one UAC prompt on initial setup. Saves your original AC/DC lid action and restores it synchronously on disable, exit, or Windows shutdown/logoff.
+- **Launch at Login:** Per-user registry toggle (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+- **Adaptive crisp tray icon:** Anti-aliased coffee cup icon (empty when inactive, warm amber filled with steam when active) that adapts automatically to light/dark taskbars and Per-Monitor V2 DPI.
 
----
+## Usage
 
-## Installation
+- **Left-click** the tray icon: toggle Keep Awake on/off (using your last selected duration).
+- **Right-click** the tray icon:
+  - View current status and remaining timer duration
+  - Switch duration (**Indefinite**, **30 Minutes**, **1 Hour**, **2 Hours**)
+  - Toggle **Prevent Sleep on Lid Close**
+  - Toggle **Launch at Login**
+  - **Exit** (automatically restores sleep and lid-close settings)
 
-### Homebrew (recommended)
+> **Tip:** Windows hides new tray icons behind the `^` overflow arrow next to the clock. Drag the Caffeine Bar icon onto the taskbar or enable it in **Settings > Personalization > Taskbar > Other system tray icons**.
 
-```sh
-brew install eli-manning/tap/caffeine-bar
+## Build from Source
+
+Requires Visual Studio 2022+ (or Visual Studio Build Tools) with the **Desktop development with C++** workload (and ARM64 build tools if targeting ARM64).
+
+```powershell
+# Build for your current machine architecture
+.\build.ps1
+
+# Build both ARM64 and x64 binaries
+.\build.ps1 -Arch all
+
+# Build, install to %LOCALAPPDATA%\Programs\Caffeine Bar, and launch
+.\build.ps1 -Install
+
+# Build both architectures and package Caffeine-Bar-Setup.exe (requires Inno Setup 6)
+.\build.ps1 -Arch all -Installer -Version 2.0.0
 ```
 
-Caffeine Bar isn't notarized, so macOS will block it the first time you open it. Go to **System Settings > Privacy & Security**, scroll to the message about Caffeine Bar, and click **Open Anyway**.
+Outputs are written to `build\out\win-arm64\CaffeineBar.exe` and `build\out\win-x64\CaffeineBar.exe`.
 
-### Build from source
+## Uninstall & Lid-Close Tasks
 
-Requires macOS 13.0+, Xcode Command Line Tools, and [xcodegen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+If you installed via `Caffeine-Bar-Setup.exe`, uninstall from **Settings > Apps**. For a portable build, exit from the tray menu and delete `CaffeineBar.exe` (settings live under `HKCU\Software\CaffeineBar`).
 
-```sh
-git clone https://github.com/eli-manning/caffeine-bar.git
-cd caffeine-bar
-./build.sh --install
+If you ever enabled **Prevent Sleep on Lid Close**, remove the two elevated scheduled tasks from an administrator terminal:
+
+```powershell
+schtasks /delete /tn "Caffeine Bar\Disable Lid Sleep" /f
+schtasks /delete /tn "Caffeine Bar\Restore Lid Sleep" /f
 ```
 
----
+## SmartScreen Notice
 
-## Windows
-
-A Windows port lives in [`windows/`](windows/README.md) — same features, same menu, same icons, rebuilt on Win32 APIs (`SetThreadExecutionState` for the sleep assertion, a `NotifyIcon` tray item, and `powercfg` for the lid-close override).
-
-Download **[Caffeine-Bar-Setup.exe](https://github.com/eli-manning/caffeine-bar/releases/latest)** and run it. One installer covers both Intel/AMD and Arm PCs, installs per-user with no admin prompt, and needs no .NET runtime. See the [Windows README](windows/README.md) for the rest, including a table mapping each macOS API to its Windows counterpart.
-
----
-
-## Credits
-
-Forked from [Ryan Stoffel's Caffeine](https://github.com/RyanStoffel/caffeine).
+Prebuilt GitHub Releases are not signed with a paid Authenticode certificate, so Windows SmartScreen may show *"Windows protected your PC"* on first launch (click **More info > Run anyway**), or you can compile directly from source with `.\build.ps1`.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) — Copyright (c) 2026 Ryan Stoffel & Contributors.
